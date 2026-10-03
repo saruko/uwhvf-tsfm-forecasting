@@ -85,7 +85,7 @@ def save(fig, out, name):
     print(f"saved {out / name}  {w / MM:.0f} x {h / MM:.0f} mm")
 
 
-def fig_all_methods(out):
+def fig_all_methods(out, prefix="Figure"):
     a = pd.read_csv(RES / "all_methods_h1_vs_reference.csv")[["method", "diff", "lo95", "hi95"]]
     extra = []
     for tag in ("timesfm_ft", "timesfm_ftlora"):
@@ -107,10 +107,10 @@ def fig_all_methods(out):
     handles = [plt.Line2D([], [], ls="none", ms=4, mew=0.8, **{k: v for k, v in st.items() if k != "color"}) for st in GROUP_STYLE.values()]
     ax.legend(handles, GROUP_STYLE.keys(), loc="upper right", frameon=False, handletextpad=0.3)
     fig.tight_layout()
-    save(fig, out, "Figure1")
+    save(fig, out, f"{prefix}1")
 
 
-def fig_by_k(out):
+def fig_by_k(out, prefix="Figure"):
     c = pd.read_csv(RES / "cells_k_h.csv")
     c = c[c.h == 1]
     fig, ax = plt.subplots(figsize=(MAX_W, 115 * MM))
@@ -129,10 +129,10 @@ def fig_by_k(out):
     ax.set_ylabel("Difference in MAE from\nmean + population drift (dB)")
     ax.legend(ncol=3, frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.2), columnspacing=1.2)
     fig.tight_layout()
-    save(fig, out, "Figure2")
+    save(fig, out, f"{prefix}2")
 
 
-def fig_by_years(out):
+def fig_by_years(out, prefix="Figure"):
     s = pd.read_csv(RES / "strata_vs_reference.csv")
     s = s[s.stratum == "year_bin"]
     groups = ["<1.5 y", "1.5-2.5 y", ">=2.5 y"]
@@ -152,12 +152,14 @@ def fig_by_years(out):
     ax.set_ylabel("Difference in MAE from\nmean + population drift (dB)")
     ax.legend(ncol=3, frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.22), columnspacing=1.2)
     fig.tight_layout()
-    save(fig, out, "Figure3")
+    save(fig, out, f"{prefix}3")
 
 
-JOURNALS = {"bjo": (fig_all_methods, fig_by_k, fig_by_years)}
+# 3 誌とも同じ仕様（線画 1200 dpi、Arial 8 pt、幅 174 mm）。違うのはファイル名だけ
+# bjo：別ファイル（TIFF/EPS）、cer：別ファイル（TIFF/EPS）、io：本文に埋め込み、ファイル名は Fig1.eps の形
+JOURNALS = {"bjo": "Figure", "cer": "Figure", "io": "Fig"}
 
 if __name__ == "__main__":
     for j in (sys.argv[1:] or JOURNALS):
-        for f in JOURNALS[j]:
-            f(Path("plan1/figures") / j)
+        for f in (fig_all_methods, fig_by_k, fig_by_years):
+            f(Path("plan1/figures") / j, JOURNALS[j])
