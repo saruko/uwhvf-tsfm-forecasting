@@ -69,6 +69,7 @@ Run from the parent directory of `plan1`. Commands are shown for Windows virtual
 PYTHONPATH=plan1/src python plan1/tests/test_baselines.py
 PYTHONPATH=plan1/src python plan1/tests/test_v2.py
 PYTHONPATH=plan1/src python plan1/tests/test_longhorizon.py
+PYTHONPATH=plan1/src plan1/.venv_gpu/Scripts/python.exe plan1/tests/test_additional.py   # needs the output of v2_data.py
 
 # prespecified analyses
 plan1/.venv/Scripts/python.exe plan1/src/v2_data.py
@@ -98,6 +99,9 @@ plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_timesfm_ft.py
 plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_timesfm_ft.py --lora
 PYTHONPATH=plan1/src plan1/.venv/Scripts/python.exe plan1/src/v2_timesfm_ft_stats.py
 PYTHONPATH=plan1/src plan1/.venv/Scripts/python.exe plan1/src/v2_timesfm_ft_stats.py --lora
+PYTHONPATH=plan1/src plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_additional_gru.py   # run before v2_additional.py
+PYTHONPATH=plan1/src plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_additional.py
+PYTHONPATH=plan1/src plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_rolling_eval.py
 
 # figures
 plan1/.venv/Scripts/python.exe plan1/src/plot_v2.py
