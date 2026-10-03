@@ -9,7 +9,7 @@ The study forecasts Humphrey 24-2 visual field sensitivities (52 locations) from
 | Path | What it is |
 |---|---|
 | `analysis_plan_v2.md` | Analysis plan, fixed before the analyses (Japanese). The end of the file records implementation notes and every post hoc analysis, each dated. |
-| `src/` | Analysis code. `v2_*.py` and `plot_v2.py` are for this study; the other files belong to the earlier exploratory analysis (first 3–5 tests, one step ahead). |
+| `src/` | Analysis code. `v2_*.py`, `plot_v2.py` and `plot_journals.py` are for this study; the other files belong to the earlier exploratory analysis (first 3–5 tests, one step ahead). |
 | `tests/` | Unit tests on synthetic data |
 | `env/` | Exact package versions of the three Python environments |
 
@@ -97,9 +97,11 @@ PYTHONPATH=plan1/src plan1/.venv/Scripts/python.exe plan1/src/v2_longhorizon_sta
 plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_timesfm_ft.py
 plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_timesfm_ft.py --lora
 PYTHONPATH=plan1/src plan1/.venv/Scripts/python.exe plan1/src/v2_timesfm_ft_stats.py
+PYTHONPATH=plan1/src plan1/.venv/Scripts/python.exe plan1/src/v2_timesfm_ft_stats.py --lora
 
 # figures
 plan1/.venv/Scripts/python.exe plan1/src/plot_v2.py
+plan1/.venv/Scripts/python.exe plan1/src/plot_journals.py   # journal-formatted versions (vector + 1200 dpi TIFF)
 ```
 
 Fine-tuning used fixed seeds; GPU computation may still differ slightly between runs and hardware.
