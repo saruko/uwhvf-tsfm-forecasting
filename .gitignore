@@ -1,0 +1,19 @@
+# Python environments and caches
+.venv*/
+__pycache__/
+*.pyc
+
+# Data (obtain UWHVF from its own repository; see README) and intermediate files
+data/
+
+# Outputs created by running the code
+results/
+figures/
+chronos-2-finetuned/
+
+# Manuscript material and private notes are not part of this repository
+paper/
+_private_notes/
+*.docx
+*.pdf
+*.tif
