@@ -14,6 +14,9 @@ chronos-2-finetuned/
 # Manuscript material and private notes are not part of this repository
 paper/
 _private_notes/
+presentation/
 *.docx
 *.pdf
 *.tif
+*.pptx
+*.eps

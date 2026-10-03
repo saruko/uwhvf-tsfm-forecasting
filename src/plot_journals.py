@@ -158,8 +158,13 @@ def fig_by_years(out, prefix="Figure"):
 # 3 誌とも同じ仕様（線画 1200 dpi、Arial 8 pt、幅 174 mm）。違うのはファイル名だけ
 # bjo：別ファイル（TIFF/EPS）、cer：別ファイル（TIFF/EPS）、io：本文に埋め込み、ファイル名は Fig1.eps の形
 JOURNALS = {"bjo": "Figure", "cer": "Figure", "io": "Fig"}
+# 誌ごとの手法名の変更（BJO は本文の用語 tests にそろえる）
+LABEL_J = {"bjo": {"Mean": "Mean of past tests"}}
 
 if __name__ == "__main__":
+    BASE = dict(LABEL)
     for j in (sys.argv[1:] or JOURNALS):
+        LABEL.clear()
+        LABEL.update(BASE, **LABEL_J.get(j, {}))
         for f in (fig_all_methods, fig_by_k, fig_by_years):
             f(Path("plan1/figures") / j, JOURNALS[j])
