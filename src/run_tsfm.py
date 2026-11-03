@@ -88,7 +88,7 @@ def timesfm3(multivariate):
 
 
 def moirai2():
-    # uni2ts は古い torch を要求するので、別環境 .venv_moirai で実行する
+    # uni2ts は古い numpy・scipy を要求するので、別環境 .venv_moirai で実行する
     from uni2ts.model.moirai2 import Moirai2Forecast, Moirai2Module
     module = Moirai2Module.from_pretrained("Salesforce/moirai-2.0-R-small")
     assert list(np.round(module.quantile_levels, 2)) == QUANTILES
