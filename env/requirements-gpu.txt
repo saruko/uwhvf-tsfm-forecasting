@@ -3,7 +3,7 @@
 accelerate==1.15.0
 annotated-doc==0.0.5
 anyio==4.15.1
-certifi==2026.7.22
+certifi==2026.10.23
 chronos-forecasting==2.3.2
 click==8.5.0
 cloudpickle==3.1.2
@@ -11,7 +11,7 @@ colorama==0.4.6
 contourpy==1.4.0
 cycler==0.12.1
 einops==0.8.2
-filelock==3.32.3
+filelock==4.2.7
 fonttools==4.66.1
 formulaic==1.2.2
 fsspec==2026.7.0
@@ -37,7 +37,7 @@ packaging==26.3
 pandas==3.0.6
 patsy==1.0.3
 peft==0.21.2
-pillow==12.3.0
+pillow==13.0.0
 psutil==7.2.2
 pygments==2.21.0
 pyparsing==3.3.3
@@ -48,7 +48,7 @@ rich==15.0.0
 safetensors==0.8.0
 scikit-learn==1.9.1
 scipy==1.18.1
-setuptools==78.1.0
+setuptools==84.2.1
 shellingham==1.5.4
 six==1.17.0
 statsmodels==0.15.0
@@ -56,7 +56,7 @@ sympy==1.14.0
 threadpoolctl==3.7.0
 timesfm==3.0.2
 tokenizers==0.23.2
-torch==2.11.0+cu128
+torch==2.14.1+cu128
 tqdm==4.70.1
 transformers==5.18.0
 typer==0.27.2
