@@ -53,10 +53,14 @@ Three virtual environments were used (Python 3.12.10, Windows 11). Exact version
 | Environment | Used for | Requirements |
 |---|---|---|
 | `plan1/.venv` | Data preparation, classical methods, statistics, figures | `env/requirements-cpu.txt` |
-| `plan1/.venv_gpu` | Chronos, TimesFM, GRU, fine-tuning (PyTorch 2.11 with CUDA 12.8; one NVIDIA GeForce RTX 5080) | `env/requirements-gpu.txt` |
+| `plan1/.venv_gpu` | Chronos, TimesFM, GRU, fine-tuning (PyTorch with CUDA 12.8, 2.11 for the reported results; one NVIDIA GeForce RTX 5080) | `env/requirements-gpu.txt` |
 | `plan1/.venv_moirai` | Moirai 2.0 (uni2ts 2.0.0, which needs an older PyTorch) | `env/requirements-moirai.txt` |
 
 The CUDA build of PyTorch must be installed from the PyTorch index (for example `--extra-index-url https://download.pytorch.org/whl/cu128`).
+
+The exact versions that produced the reported results are recorded at git tag `paper-results`. The files in `env/` were later updated to fix known security vulnerabilities (certifi, Pillow, PyTorch in the GPU environment, and others). The analyses have not been re-run with the updated versions.
+
+`env/requirements-moirai.txt` still pins torch 2.4.1, datasets 2.17.1, fsspec 2023.10.0, python-dotenv 1.0.0 and hydra-core 1.3.0, because uni2ts 2.0.0 requires exactly these versions. These versions have known vulnerabilities, for example arbitrary code execution when `torch.load` reads a crafted checkpoint (CVE-2025-32434). Use this environment only with trusted data and checkpoints (the official `Salesforce/moirai-2.0-R-small` weights).
 
 Pretrained checkpoints (Hugging Face): `amazon/chronos-bolt-tiny`, `amazon/chronos-bolt-base`, `amazon/chronos-2`, `google/timesfm-2.5-200m-pytorch`, `google/timesfm-3.0-pytorch`, `Salesforce/moirai-2.0-R-small`. Fine-tuned weights are not included (about 0.46 GB per fold, five folds); the fine-tuning scripts regenerate them with fixed seeds.
 
