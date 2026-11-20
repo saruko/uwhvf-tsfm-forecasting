@@ -50,6 +50,8 @@ git -C plan1/data/uwhvf_repo checkout 0c07384b1345aca702f503a959d8815ff0bfa17a
 
 Three virtual environments were used (Python 3.12.10, Windows 11). Exact versions are in `env/`.
 
+Later, the GPU environment (from 2026-10-23) and the CPU environment (from 2026-11-14) were recreated under Python 3.14 with the same package versions (onnxruntime, which the code does not use, was left out of the CPU environment). After the CPU environment was recreated, the unit tests, the six primary comparisons and a subset of saved forecasts were reproduced. The post hoc analyses dated 2026-11-14 or later in the deviation log of `analysis_plan_v2.md`, which names the script for each analysis, therefore ran under Python 3.14. The Moirai environment stayed on Python 3.12.
+
 | Environment | Used for | Requirements |
 |---|---|---|
 | `plan1/.venv` | Data preparation, classical methods, statistics, figures | `env/requirements-cpu.txt` |
@@ -62,7 +64,18 @@ The exact versions that produced the reported results are recorded at git tag `p
 
 `env/requirements-moirai.txt` still pins torch 2.4.1, datasets 2.17.1, fsspec 2023.10.0, python-dotenv 1.0.0 and hydra-core 1.3.0, because uni2ts 2.0.0 requires exactly these versions. These versions have known vulnerabilities, for example arbitrary code execution when `torch.load` reads a crafted checkpoint (CVE-2025-32434). Use this environment only with trusted data and checkpoints (the official `Salesforce/moirai-2.0-R-small` weights).
 
-Pretrained checkpoints (Hugging Face): `amazon/chronos-bolt-tiny`, `amazon/chronos-bolt-base`, `amazon/chronos-2`, `google/timesfm-2.5-200m-pytorch`, `google/timesfm-3.0-pytorch`, `Salesforce/moirai-2.0-R-small`. Fine-tuned weights are not included (about 0.46 GB per fold, five folds); the fine-tuning scripts regenerate them with fixed seeds.
+Pretrained checkpoints (Hugging Face): `amazon/chronos-bolt-tiny`, `amazon/chronos-bolt-base`, `amazon/chronos-2`, `google/timesfm-2.5-200m-pytorch`, `google/timesfm-3.0-pytorch`, `Salesforce/moirai-2.0-R-small` (revisions below). Fine-tuned weights are not included (about 0.46 GB per fold, five folds); the fine-tuning scripts regenerate them with fixed seeds.
+
+Checkpoint revisions used (all downloaded on 2026-10-01):
+
+| Checkpoint | Revision |
+|---|---|
+| `amazon/chronos-bolt-tiny` | `a0e552de83495b5c28c14c71c374f3e33280b340` |
+| `amazon/chronos-bolt-base` | `5d9f166d69f47aef3401367a7b842e78fe97b121` |
+| `amazon/chronos-2` | `29ec3766d36d6f73f0696f85560a422f50e8498c` |
+| `google/timesfm-2.5-200m-pytorch` | `1d952420fba87f3c6dee4f240de0f1a0fbc790e3` |
+| `google/timesfm-3.0-pytorch` | `43046b85ec22d584a13f8098c2ed39c889e129c2` |
+| `Salesforce/moirai-2.0-R-small` | `30f43ff08c8494f4943ae1521e9d4e94a0fbb389` |
 
 ## Reproducing the results
 
@@ -73,6 +86,10 @@ Run from the parent directory of `plan1`. Commands are shown for Windows virtual
 PYTHONPATH=plan1/src python plan1/tests/test_baselines.py
 PYTHONPATH=plan1/src python plan1/tests/test_v2.py
 PYTHONPATH=plan1/src python plan1/tests/test_longhorizon.py
+PYTHONPATH=plan1/src python plan1/tests/test_ar1.py
+PYTHONPATH=plan1/src python plan1/tests/test_intervals.py
+PYTHONPATH=plan1/src python plan1/tests/test_posthoc_1114.py
+PYTHONPATH=plan1/src plan1/.venv_gpu/Scripts/python.exe plan1/tests/test_wen.py
 PYTHONPATH=plan1/src plan1/.venv_gpu/Scripts/python.exe plan1/tests/test_additional.py   # needs the output of v2_data.py
 
 # prespecified analyses
@@ -101,22 +118,55 @@ PYTHONPATH=plan1/src plan1/.venv_moirai/Scripts/python.exe plan1/src/v2_longhori
 PYTHONPATH=plan1/src plan1/.venv/Scripts/python.exe plan1/src/v2_longhorizon_stats.py
 plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_timesfm_ft.py
 plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_timesfm_ft.py --lora
+plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_timesfm_ft.py --eyes 5
 PYTHONPATH=plan1/src plan1/.venv/Scripts/python.exe plan1/src/v2_timesfm_ft_stats.py
 PYTHONPATH=plan1/src plan1/.venv/Scripts/python.exe plan1/src/v2_timesfm_ft_stats.py --lora
+PYTHONPATH=plan1/src plan1/.venv/Scripts/python.exe plan1/src/v2_timesfm_ft_stats.py --eyes5
 PYTHONPATH=plan1/src plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_additional_gru.py   # run before v2_additional.py
 PYTHONPATH=plan1/src plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_additional.py
 PYTHONPATH=plan1/src plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_rolling_eval.py
+# post hoc analyses recorded on 2026-11-14: seeds (e), first-start training windows (f), AUC within k (g)
+for s in 1 2 3 4; do PYTHONPATH=plan1/src plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_finetune.py --seed-index $s; done
+for s in 1 2 3 4; do plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_timesfm_ft.py --eyes 5 --seed-index $s; done
+for s in 1 2 3 4; do PYTHONPATH=plan1/src plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_gru.py --seed-index $s; done
+PYTHONPATH=plan1/src plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_gru.py --first-window
+PYTHONPATH=plan1/src plan1/.venv/Scripts/python.exe plan1/src/v2_posthoc_1114.py --firstwindow-fit
+PYTHONPATH=plan1/src plan1/.venv/Scripts/python.exe plan1/src/v2_posthoc_1114.py --firstwindow
+PYTHONPATH=plan1/src plan1/.venv/Scripts/python.exe plan1/src/v2_posthoc_1114.py --seeds
+PYTHONPATH=plan1/src plan1/.venv/Scripts/python.exe plan1/src/v2_posthoc_1114.py --auc
+PYTHONPATH=plan1/src plan1/.venv/Scripts/python.exe plan1/src/v2_intervals.py   # (h) prediction-interval calibration and audit
+
+# post hoc analyses recorded on 2026-11-14 to 2026-11-20: (i)-(v)
+PYTHONPATH=plan1/src plan1/.venv/Scripts/python.exe plan1/src/v2_ar1.py                         # (i) pointwise AR(1)
+PYTHONPATH=plan1/src plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_timesfm_ft_curve.py --eyes 5    # (j) TimesFM 2.5 training curve
+PYTHONPATH=plan1/src plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_timesfm_ft_curve.py --eyes 256
+PYTHONPATH=plan1/src plan1/.venv/Scripts/python.exe plan1/src/v2_timesfm_curve_summary.py
+PYTHONPATH=plan1/src plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_wen.py                     # (k) CascadeNet-5
+PYTHONPATH=plan1/src plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_gru.py --tune              # (l) tuned GRU
+PYTHONPATH=plan1/src plan1/.venv/Scripts/python.exe plan1/src/v2_posthoc_models.py              # (k)-(l) summary
+PYTHONPATH=plan1/src plan1/.venv/Scripts/python.exe plan1/src/v2_strata.py                      # (m), (t) sensitivity and progression strata
+PYTHONPATH=plan1/src plan1/.venv/Scripts/python.exe plan1/src/v2_zeroshot_vs_ses.py             # (n) zero-shot vs SES
+PYTHONPATH=plan1/src plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_finetune_time.py           # (o) fine-tuned Chronos-2 with time covariates
+PYTHONPATH=plan1/src plan1/.venv/Scripts/python.exe plan1/src/v2_finetune_time_stats.py
+PYTHONPATH=plan1/src plan1/.venv/Scripts/python.exe plan1/src/v2_clip40.py                      # (p) targets clipped at 40 dB
+plan1/.venv/Scripts/python.exe plan1/src/v2_count_eyes.py                                       # (q) cohort eye count check
+PYTHONPATH=plan1/src plan1/.venv/Scripts/python.exe plan1/src/v2_rmse_bias.py                   # (r)-(s) RMSE, bias, and zero-shot by k
+PYTHONPATH=plan1/src plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_intervals_nested.py --fit  # (u) nested cross-conformal calibration
+PYTHONPATH=plan1/src plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_intervals_nested.py --calibrate
+PYTHONPATH=plan1/src plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_finetune_uni.py            # (v) univariate Chronos-2 fine-tuning (rebuttal pre-run)
+PYTHONPATH=plan1/src plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_finetune_uni_stats.py
 
 # figures
 plan1/.venv/Scripts/python.exe plan1/src/plot_v2.py
 plan1/.venv/Scripts/python.exe plan1/src/plot_journals.py   # journal-formatted versions (vector + 1200 dpi TIFF)
+plan1/.venv/Scripts/python.exe plan1/src/plot_journals.py tvst_v18   # TVST manuscript figures
 ```
 
 Fine-tuning used fixed seeds; GPU computation may still differ slightly between runs and hardware.
 
 ## Use of generative AI
 
-The analysis code was written with the help of Claude (Anthropic) through Claude Code.
+The analysis code was written with the help of Claude (Anthropic) and Gemini (Google).
 
 ## License
 

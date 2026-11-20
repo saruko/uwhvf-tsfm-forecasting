@@ -61,12 +61,12 @@ def simple_methods(hist, ht, tt):
     return out
 
 
-def fit_drift(eyes, train_ids):
+def fit_drift(eyes, train_ids, first_only=False):
     """MeanDrift の d（52）：学習用の窓（全 k, h）での最小二乗"""
     num = np.zeros(52); den = 0.0
     for k in D.KS:
         for h in D.HS:
-            X, T, Y, TY, _ = D.training_windows(eyes, train_ids, k, h)
+            X, T, Y, TY, _ = D.training_windows(eyes, train_ids, k, h, first_only)
             if len(X) == 0:
                 continue
             dt = TY - T.mean(1)
@@ -102,10 +102,10 @@ def ridge_features(X, T, TY):
     return np.hstack([X.reshape(len(X), -1), gaps, (TY - T[:, -1])[:, None]])
 
 
-def fit_ridge(eyes, train_ids, k, alphas=ALPHAS):
+def fit_ridge(eyes, train_ids, k, alphas=ALPHAS, first_only=False):
     Xs, Ys, Gs = [], [], []
     for h in D.HS:
-        X, T, Y, TY, P = D.training_windows(eyes, train_ids, k, h)
+        X, T, Y, TY, P = D.training_windows(eyes, train_ids, k, h, first_only)
         Xs.append(ridge_features(X, T, TY)); Ys.append(Y - X.mean(1)); Gs.append(P)
     X, Y, G = np.vstack(Xs), np.vstack(Ys), np.concatenate(Gs)
     gs = GridSearchCV(make_pipeline(StandardScaler(), Ridge()), {"ridge__alpha": list(alphas)},

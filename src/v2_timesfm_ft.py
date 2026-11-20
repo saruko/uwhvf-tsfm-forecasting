@@ -7,7 +7,14 @@ TimesFM 2.5（単変量）を分割ごとに全層の追加学習し、評価用
 LoRA 設定（全線形層、r = 4、alpha = 8、dropout 0.05、AdamW 学習率 1e-4・weight decay 0.01、コサイン減衰）で学習する。
 データの切り方・ステップ数・損失・推論は全層版と同じ。
 
-実行：plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_timesfm_ft.py [--lora]
+--eyes 5：事後の追加解析（2026-11-14 記録）。全層版の 1 ステップの眼の数を 256 から 5 にする。
+Chronos-2 の fit(batch_size=256) は系列の数が 256 以上になるまで眼を足すので、1 ステップは 5 眼（260 系列）である。
+全層版（256 眼）はこの約 51 倍のデータを使っていた。出力名は timesfm25-uni-ft5。--lora とは併用しない。
+
+--seed-index s（s ≥ 1）：事後の追加解析（2026-11-14 の (e)）。--eyes 5 と併用し、シードを 20261002 + 1000 s + 分割番号にする。
+出力名は timesfm25-uni-ft5-s{s}、予測は preds_posthoc/ に置く。
+
+実行：plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_timesfm_ft.py [--lora | --eyes 5]
 確認だけ：plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_timesfm_ft.py --check [--lora]
 """
 import sys
@@ -23,6 +30,7 @@ import v2_data as D
 import v2_tsfm as Z
 
 PRED = D.OUT / "preds"
+PRED_POSTHOC = D.OUT / "preds_posthoc"
 NAME = "timesfm25-uni-ft"
 NAME_LORA = "timesfm25-uni-ftlora"
 LORA = dict(r=4, lora_alpha=8, lora_dropout=0.05, lr=1e-4, weight_decay=0.01)  # 公式例の既定値
@@ -115,7 +123,7 @@ def merge_lora(mod):
             x.merge()
 
 
-def finetune(model, series, seed, lora=False):
+def finetune(model, series, seed, lora=False, eyes_per_step=EYES_PER_STEP):
     """series: 学習用の眼の (n, 52) のリスト（n ≥ 6）。全層版は Chronos-2 の fit() と同じ条件、LoRA 版は公式例の条件"""
     mod = model.model
     rng = np.random.default_rng(seed); torch.manual_seed(seed)
@@ -131,9 +139,9 @@ def finetune(model, series, seed, lora=False):
     micro = 32 if lora else MICRO  # 勾配累積の単位（GPU メモリに合わせる。勾配は 256 眼分で同じ）
     mod.train(); log = []
     for step in range(STEPS):
-        eyes = rng.integers(0, len(series), EYES_PER_STEP)
+        eyes = rng.integers(0, len(series), eyes_per_step)
         opt.zero_grad(set_to_none=True); tot = 0.0
-        for s in range(0, EYES_PER_STEP, micro):
+        for s in range(0, eyes_per_step, micro):
             ctx, tgt = [], []
             for e in eyes[s:s + micro]:
                 v = series[e]
@@ -144,7 +152,7 @@ def finetune(model, series, seed, lora=False):
             y = torch.tensor(np.concatenate(tgt), device=mod.device)
             with torch.autocast("cuda", dtype=torch.bfloat16):
                 q = quantiles_train(mod, x, m)
-            loss = pinball(q.float(), y) * (len(eyes[s:s + micro]) / EYES_PER_STEP)
+            loss = pinball(q.float(), y) * (len(eyes[s:s + micro]) / eyes_per_step)
             loss.backward(); tot += loss.item()
         assert np.isfinite(tot), f"step {step}: 損失が NaN（計画どおりここで止める）"
         torch.nn.utils.clip_grad_norm_([p for p in mod.parameters() if p.requires_grad], 1.0)
@@ -181,8 +189,16 @@ def check(lora=False):
           f"（全分位点、交差の修正前後を含む） {np.abs(np.sort(qt, -1) - qi).max():.5f} dB")
 
 
-def main(lora=False):
+def main(lora=False, eyes_per_step=EYES_PER_STEP, seed_index=0):
     name = NAME_LORA if lora else NAME
+    if eyes_per_step != EYES_PER_STEP:
+        assert not lora, "--eyes は全層版だけ（計画どおり、LoRA 版の眼の数は変えない）"
+        name = f"{NAME}{eyes_per_step}"
+    out = PRED
+    if seed_index:
+        assert eyes_per_step == 5 and not lora, "--seed-index は --eyes 5 だけ（2026-11-14 の (e)）"
+        name, out = f"{name}-s{seed_index}", PRED_POSTHOC
+        out.mkdir(exist_ok=True)
     eyes = D.load_eyes()
     folds = D.assign_folds(eyes)
     eye_fold = {eid: folds[e["pat"]] for eid, e in eyes.items()}
@@ -197,7 +213,7 @@ def main(lora=False):
         D.assert_disjoint(eyes, train_ids, folds, f)
         series = [eyes[e]["sens"].astype(np.float32) for e in train_ids if len(eyes[e]["sens"]) >= MIN_PAST + Z.H]
         print(f"fold {f}: 学習用の眼 {len(series)}", flush=True)
-        log = finetune(model, series, D.SEED + f, lora)
+        log = finetune(model, series, D.SEED + 1000 * seed_index + f, lora, eyes_per_step)
         predict = predictor(model)
         for k in D.KS:
             z, meta = samples[k]
@@ -212,7 +228,7 @@ def main(lora=False):
         print(f"fold {f} done ({runlog[-1]['minutes']} min)", flush=True)
         del model; torch.cuda.empty_cache()
     for k in D.KS:
-        np.save(PRED / f"k{k}__{name}.npy", point[k]); np.save(PRED / f"k{k}__{name}__q.npy", quant[k])
+        np.save(out / f"k{k}__{name}.npy", point[k]); np.save(out / f"k{k}__{name}__q.npy", quant[k])
         y = samples[k][0]["tgt"][:, 0]
         print(f"k={k} {name} MAE(h=1)={np.nanmean(np.abs(point[k][:, 0] - y)):.3f}")
     pd.DataFrame(runlog).to_csv(f"plan1/results/v2/posthoc_{name.replace('timesfm25-uni-', 'timesfm_')}_runlog.csv", index=False)
@@ -222,5 +238,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--lora", action="store_true")
+    ap.add_argument("--eyes", type=int, default=EYES_PER_STEP, help="1 ステップの眼の数（全層版のみ。既定 256）")
+    ap.add_argument("--seed-index", type=int, default=0)
     a = ap.parse_args()
-    check(a.lora) if a.check else main(a.lora)
+    check(a.lora) if a.check else main(a.lora, a.eyes, a.seed_index)

@@ -73,13 +73,14 @@ def eval_samples(eyes, folds, k):
     return hist, ht, tgt, tt, pd.DataFrame(meta)
 
 
-def training_windows(eyes, eye_ids, k, h):
-    """学習用の窓：指定した眼の、連続する k 回（開始位置は任意）とその h 回後の目標"""
+def training_windows(eyes, eye_ids, k, h, first_only=False):
+    """学習用の窓：指定した眼の、連続する k 回（開始位置は任意）とその h 回後の目標。
+    first_only=True では開始位置 0（第 1 回から始まる窓）だけにする（事後解析 (f)、2026-11-14）"""
     X, T, Y, TY, P = [], [], [], [], []
     for eid in eye_ids:
         e = eyes[eid]
         n = len(e["times"])
-        for s in range(0, n - k - h + 1):
+        for s in range(0, min(n - k - h + 1, 1) if first_only else n - k - h + 1):
             X.append(e["sens"][s:s + k]); T.append(e["times"][s:s + k])
             Y.append(e["sens"][s + k + h - 1]); TY.append(e["times"][s + k + h - 1]); P.append(e["pat"])
     if not X:

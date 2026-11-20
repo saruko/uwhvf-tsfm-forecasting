@@ -5,7 +5,7 @@ k 別の指数平滑化との差、予測区間の被覆率と幅。
 
 実行：PYTHONPATH=plan1/src plan1/.venv/Scripts/python.exe plan1/src/v2_timesfm_ft_stats.py [--lora]
 出力：plan1/results/v2/posthoc_timesfm_ft.csv、posthoc_timesfm_ft_intervals.csv（--lora では posthoc_timesfm_ftlora*.csv。
-LoRA 版は全層版との比較も加える）
+LoRA 版は全層版との比較も加える。--eyes5 では posthoc_timesfm_ft5*.csv。1 ステップ 5 眼の全層版を、256 眼の全層版・LoRA 版とも比べる）
 """
 import argparse
 import numpy as np
@@ -18,11 +18,16 @@ TFT, TZS, SES, CFT = "timesfm25-uni-ft", "timesfm25-uni", "SES_a0.5", "chronos2-
 COMPARATORS = [REF, TZS, SES, CFT]
 
 
-def main(lora=False):
+def main(lora=False, eyes5=False):
     global TFT, COMPARATORS
+    assert not (lora and eyes5)
+    others = ()
     if lora:
-        TFT, COMPARATORS = "timesfm25-uni-ftlora", COMPARATORS + ["timesfm25-uni-ft"]
-    tag = "timesfm_ftlora" if lora else "timesfm_ft"
+        TFT, COMPARATORS, others = "timesfm25-uni-ftlora", COMPARATORS + ["timesfm25-uni-ft"], ("timesfm25-uni-ft",)
+    if eyes5:
+        others = ("timesfm25-uni-ft", "timesfm25-uni-ftlora")
+        TFT, COMPARATORS = "timesfm25-uni-ft5", COMPARATORS + list(others)
+    tag = "timesfm_ft5" if eyes5 else "timesfm_ftlora" if lora else "timesfm_ft"
     meta, err = load_long([TFT] + COMPARATORS)
     rows = []
     for h in D.HS:
@@ -37,7 +42,7 @@ def main(lora=False):
     print(df.round(3).to_string(index=False))
 
     iv = []
-    for m in (TFT, TZS, CFT) + (("timesfm25-uni-ft",) if lora else ()):
+    for m in (TFT, TZS, CFT) + others:
         for h in D.HS:
             in80 = in40 = w80 = w40 = n = 0.0
             for k in D.KS:
@@ -54,4 +59,6 @@ def main(lora=False):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--lora", action="store_true")
-    main(ap.parse_args().lora)
+    ap.add_argument("--eyes5", action="store_true")
+    a = ap.parse_args()
+    main(a.lora, a.eyes5)
