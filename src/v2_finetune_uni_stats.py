@@ -5,8 +5,8 @@
 指数平滑化（SES_a0.5）、基準（MeanDrift）と比較する。
 
 出力：
-  plan1/results/v2/rebuttal_chronos2_uni_ft.csv
-  plan1/results/v2/rebuttal_chronos2_uni_ft_intervals.csv
+  plan1/results/v2/chronos2_uni_ft.csv
+  plan1/results/v2/chronos2_uni_ft_intervals.csv
 実行（作業ディレクトリは research_protocol_ML）：
   PYTHONPATH=plan1/src "$USERPROFILE/.venvs/research_ML_plan1-gpu/Scripts/python.exe" plan1/src/v2_finetune_uni_stats.py
 """
@@ -109,7 +109,7 @@ def main():
             ))
 
     df = pd.DataFrame(rows)
-    out_csv = RES / "rebuttal_chronos2_uni_ft.csv"
+    out_csv = RES / "chronos2_uni_ft.csv"
     df.to_csv(out_csv, index=False)
     print("=== MAE / RMSE comparisons ===")
     print(df[df.k == "3-10 pooled"][["h", "comparator", "n", "MAE_uni_ft", "MAE_comparator", "diff_MAE", "lo95_MAE", "hi95_MAE", "diff_RMSE", "lo95_RMSE", "hi95_RMSE"]].round(3).to_string(index=False))
@@ -134,7 +134,7 @@ def main():
                 n += y.size
             iv.append(dict(method=m, h=h, cover_80=in80 / n, cover_40=in40 / n, width_80=w80 / n, width_40=w40 / n))
     iv_df = pd.DataFrame(iv)
-    out_iv = RES / "rebuttal_chronos2_uni_ft_intervals.csv"
+    out_iv = RES / "chronos2_uni_ft_intervals.csv"
     iv_df.to_csv(out_iv, index=False)
     print("\n=== Uncalibrated intervals ===")
     print(iv_df.round(3).to_string(index=False))

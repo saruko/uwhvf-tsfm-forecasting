@@ -95,7 +95,12 @@ def save(fig, out, name):
     out.mkdir(parents=True, exist_ok=True)
     fig.savefig(out / f"{name}.eps", format="eps")
     fig.savefig(out / f"{name}.pdf")
-    fig.savefig(out / f"{name}.png", dpi=300)
+    if RGB_PNG:
+        fig.savefig(out / f"{name}_pngtmp.png", dpi=300, facecolor="white")
+        Image.open(out / f"{name}_pngtmp.png").convert("RGB").save(out / f"{name}.png", dpi=(300, 300))
+        (out / f"{name}_pngtmp.png").unlink()
+    else:
+        fig.savefig(out / f"{name}.png", dpi=300)
     fig.savefig(out / f"{name}_tmp.png", dpi=1200)
     Image.open(out / f"{name}_tmp.png").convert("RGB").save(out / f"{name}.tif", dpi=(1200, 1200), compression="tiff_lzw")
     (out / f"{name}_tmp.png").unlink()
@@ -142,17 +147,18 @@ def fig_all_methods(out, prefix="Figure"):
 def fig_by_k(out, prefix="Figure"):
     c = pd.read_csv(RES / "cells_k_h.csv")
     c = c[c.h == 1]
-    fig, ax = plt.subplots(figsize=(MAX_W, 115 * MM))
+    fig, ax = plt.subplots(figsize=(MAX_W, (140 if FIG2_SPREAD else 115) * MM))
     ax.axhspan(-0.1, 0.1, color=BAND, lw=0, zorder=0)
     ax.axhline(0, color="#000000", lw=0.6, zorder=1)
     if KSEP:      # TVST v14：k の間に細い縦線（横にずらした点がどの k かを読みやすくする）
         for x in np.arange(3.5, 10.5):
             ax.axvline(x, color="#BBBBBB", lw=0.4, zorder=0.5)
-    offs = np.linspace(-0.36, 0.36, len(KEY))
+    offs = np.linspace(-0.40, 0.40, len(KEY)) if FIG2_SPREAD else np.linspace(-0.36, 0.36, len(KEY))
+    line_lw = 0.6 if FIG2_SPREAD else LW   # IO v18：k=3〜5 の重なりを減らすため、点を結ぶ線だけ細くする
     for (m, col, mk, ls), o in zip(KEY, offs):
         s = c[c.method == m].sort_values("k")
         ax.errorbar(s.k + o, s["diff"], yerr=[s["diff"] - s.lo95, s.hi95 - s["diff"]], color=col, marker=mk, ls=ls,
-                    ms=MS, lw=LW, elinewidth=LW, capsize=CAP, mfc="white" if m in OPEN else col, mew=MEW, label=LABEL[m], zorder=3)
+                    ms=MS, lw=line_lw, elinewidth=LW, capsize=CAP, mfc="white" if m in OPEN else col, mew=MEW, label=LABEL[m], zorder=3)
     n = c[c.method == KEY[0][0]].sort_values("k").n.to_numpy()
     ax.set_xticks(range(3, 11))
     ax.set_xticklabels([f"{k}\n(n = {num(v)})" for k, v in zip(range(3, 11), n)])
@@ -165,8 +171,12 @@ def fig_by_k(out, prefix="Figure"):
 
 
 def fig_by_years(out, prefix="Figure"):
-    s = pd.read_csv(RES / "strata_vs_reference.csv")
-    s = s[s.stratum == "year_bin"]
+    if YEARS_H1:  # IO v18：1〜3 回先をまとめるとホライズンと交絡するため、1 回先の予測に限定した層別（事後解析）を描く
+        s = pd.read_csv(RES / "posthoc_yearbin_h1.csv")
+        s = s[s.kind == "vs_benchmark"].rename(columns={"year_bin": "group"})
+    else:
+        s = pd.read_csv(RES / "strata_vs_reference.csv")
+        s = s[s.stratum == "year_bin"]
     groups = ["<1.5 y", "1.5-2.5 y", ">=2.5 y"]
     fig, ax = plt.subplots(figsize=(MAX_W, 100 * MM))
     ax.axhspan(-0.1, 0.1, color=BAND, lw=0, zorder=0)
@@ -218,18 +228,40 @@ LABEL_J["tvst_v14"] = LABEL_J["tvst"]
 # 他は tvst_v14 と同じ。figures/tvst_v14 は残す
 JOURNALS["tvst_v18"] = "Figure"
 LABEL_J["tvst_v18"] = LABEL_J["tvst"]
+# International Ophthalmology v14（2026-11-25、用語の統一）：tvst_v18 と同じ図で、手法名と軸の名前を本文の対訳表
+# にそろえた版。figures/tvst_v18 は残す
+JOURNALS["io_v14"] = "Figure"
+LABEL_J["io_v14"] = {**LABEL_J["tvst_v18"], "Mean": "Historical mean", "MeanDrift": "Mean with drift",
+                     "SES_a0.5": "Simple exponential smoothing", "LOCF": "Naïve forecast"}
+# International Ophthalmology v17（2026-11-28）：io_v14 と同一データ・ラベルで、主要系列 timesfm25-uni の灰色を黒枠白抜きへ変更、PNG も RGB 化
+JOURNALS["io_v17"] = "Fig"
+LABEL_J["io_v17"] = LABEL_J["io_v14"]
+# International Ophthalmology v18（2026-11-28）：io_v17 と同じ記号・ラベルで、図 3 を 1 回先の予測に限定した
+# 目標までの時間別の層別（posthoc_yearbin_h1.csv）に差し替え、図 2 は縦を伸ばし点の横のずらしを広げる。figures/io_v17 は残す
+JOURNALS["io_v18"] = "Fig"
+LABEL_J["io_v18"] = LABEL_J["io_v14"]
+V18_LIKE = ("tvst_v18", "io_v14", "io_v17", "io_v18")
 WITH_FT5 = False
 GROUPED = KSEP = False
 NO_FT256 = False
+RGB_PNG = False
+YEARS_H1 = FIG2_SPREAD = False
+BASE_KEY = list(KEY)
 
 if __name__ == "__main__":
     BASE = dict(LABEL)
-    for j in (sys.argv[1:] or [j for j in JOURNALS if j not in ("bjo_v5", "og", "og_v3", "tvst", "tvst_v14", "tvst_v18")]):
+    for j in (sys.argv[1:] or [j for j in JOURNALS if j not in ("bjo_v5", "og", "og_v3", "tvst", "tvst_v14") + V18_LIKE]):
         LABEL.clear()
         LABEL.update(BASE, **LABEL_J.get(j, {}))
-        TITLE_CASE = j in ("og", "og_v3", "tvst", "tvst_v14", "tvst_v18")
-        WITH_FT5 = j in ("og_v3", "tvst", "tvst_v14", "tvst_v18")
-        GROUPED = KSEP = j in ("tvst_v14", "tvst_v18")
-        NO_FT256 = j == "tvst_v18"
+        KEY[:] = [
+            (m, "#000000" if (j in ("io_v17", "io_v18") and m == "timesfm25-uni") else col, mk, ls)
+            for m, col, mk, ls in BASE_KEY
+        ]
+        RGB_PNG = j in ("io_v17", "io_v18")
+        YEARS_H1 = FIG2_SPREAD = j == "io_v18"
+        TITLE_CASE = j in ("og", "og_v3", "tvst", "tvst_v14") + V18_LIKE
+        WITH_FT5 = j in ("og_v3", "tvst", "tvst_v14") + V18_LIKE
+        GROUPED = KSEP = j in ("tvst_v14",) + V18_LIKE
+        NO_FT256 = j in V18_LIKE
         for f in (fig_all_methods, fig_by_k, fig_by_years):
             f(Path("plan1/figures") / j, JOURNALS[j])

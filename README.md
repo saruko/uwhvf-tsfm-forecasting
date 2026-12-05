@@ -15,6 +15,24 @@ The study forecasts Humphrey 24-2 visual field sensitivities (52 locations) from
 
 Outputs are written to `results/`, `figures/`, and `data/processed/` when the code is run; they are not tracked. Scripts not used for the study: `src/v2_rolling_origin.py` and `src/v2_progression_detection.py` (protocol sketches for future work) and `src/v2_moirai_ft.py` (unimplemented stub).
 
+## Terminology
+
+The manuscript uses the terms below. The code, the result files and the analysis plan keep their original names, which were fixed before the manuscript terms were chosen.
+
+| Manuscript term | Name in code, result files and analysis plan |
+|---|---|
+| benchmark (primary benchmark) | reference (`reference_selection.json`, `*_vs_reference.csv`) |
+| mean with drift | `MeanDrift`; drift-corrected mean; mean + population drift |
+| historical mean | `Mean`; mean of past tests |
+| naïve forecast | `LOCF`; last observation |
+| simple exponential smoothing (SES) | `SES_a0.5`; exponential smoothing |
+| smoothing parameter α | weight α |
+| test–retest variability | measurement noise (`noise_floor.csv`) |
+| forecast horizon (one to three tests ahead) | `h`; tests ahead |
+| number of input tests | `k` |
+| test time / test order | `PLR` / `PLR_index`; test times / test order |
+| fast progressors | progression strata (`posthoc_strata_progression.csv`) |
+
 ## Verifying the analysis plan
 
 The plan was fixed on 2026-10-02, before the analyses, by recording its SHA-256 in a version-control commit of the author's working repository. This public repository is a later snapshot of that work. Later changes to the plan only append dated records after the fixed text, so the fixed version is the first 91 lines of `analysis_plan_v2.md`:
@@ -25,6 +43,8 @@ head -n 91 analysis_plan_v2.md | tr -d '\r' | sha256sum
 ```
 
 The same text with Windows (CRLF) line endings has SHA-256 `6e8fcc623c55f8394994c54fade5586dcdd9e6e9e4a0026d6b9e496ab9cb0bc0`, the value recorded at the time.
+
+This public repository is published as snapshots without the history of the working repository, so its commit dates show when each snapshot was published, not when the plan entries were recorded or the analyses were run. The dated records in `analysis_plan_v2.md` state the order of recording and execution. The working repository's history can be made available to the journal editor on request.
 
 ## Data
 
@@ -48,19 +68,17 @@ git clone https://github.com/uw-biomedical-ml/uwhvf plan1/data/uwhvf_repo
 git -C plan1/data/uwhvf_repo checkout 0c07384b1345aca702f503a959d8815ff0bfa17a
 ```
 
-Three virtual environments were used (Python 3.12.10, Windows 11). Exact versions are in `env/`.
+Three virtual environments were used (Python 3.12.10, Windows 11). The exact versions that produced the reported results are in `env/reported-results/`. The files directly in `env/` were later updated to fix known security vulnerabilities (certifi, Pillow, PyTorch in the GPU environment, and others), and the analyses have not been re-run with the updated versions.
 
 Later, the GPU environment (from 2026-10-23) and the CPU environment (from 2026-11-14) were recreated under Python 3.14 with the same package versions (onnxruntime, which the code does not use, was left out of the CPU environment). After the CPU environment was recreated, the unit tests, the six primary comparisons and a subset of saved forecasts were reproduced. The post hoc analyses dated 2026-11-14 or later in the deviation log of `analysis_plan_v2.md`, which names the script for each analysis, therefore ran under Python 3.14. The Moirai environment stayed on Python 3.12.
 
 | Environment | Used for | Requirements |
 |---|---|---|
-| `plan1/.venv` | Data preparation, classical methods, statistics, figures | `env/requirements-cpu.txt` |
-| `plan1/.venv_gpu` | Chronos, TimesFM, GRU, fine-tuning (PyTorch with CUDA 12.8, 2.11 for the reported results; one NVIDIA GeForce RTX 5080) | `env/requirements-gpu.txt` |
-| `plan1/.venv_moirai` | Moirai 2.0 (uni2ts 2.0.0, which needs an older PyTorch) | `env/requirements-moirai.txt` |
+| `plan1/.venv` | Data preparation, classical methods, statistics, figures | `env/reported-results/requirements-cpu.txt` |
+| `plan1/.venv_gpu` | Chronos, TimesFM, GRU, fine-tuning (PyTorch 2.11 with CUDA 12.8; one NVIDIA GeForce RTX 5080) | `env/reported-results/requirements-gpu.txt` |
+| `plan1/.venv_moirai` | Moirai 2.0 (uni2ts 2.0.0, which needs an older PyTorch) | `env/reported-results/requirements-moirai.txt` |
 
 The CUDA build of PyTorch must be installed from the PyTorch index (for example `--extra-index-url https://download.pytorch.org/whl/cu128`).
-
-The exact versions that produced the reported results are recorded at git tag `paper-results`. The files in `env/` were later updated to fix known security vulnerabilities (certifi, Pillow, PyTorch in the GPU environment, and others). The analyses have not been re-run with the updated versions.
 
 `env/requirements-moirai.txt` still pins torch 2.4.1, datasets 2.17.1, fsspec 2023.10.0, python-dotenv 1.0.0 and hydra-core 1.3.0, because uni2ts 2.0.0 requires exactly these versions. These versions have known vulnerabilities, for example arbitrary code execution when `torch.load` reads a crafted checkpoint (CVE-2025-32434). Use this environment only with trusted data and checkpoints (the official `Salesforce/moirai-2.0-R-small` weights).
 
@@ -76,6 +94,7 @@ Checkpoint revisions used (all downloaded on 2026-10-01):
 | `google/timesfm-2.5-200m-pytorch` | `1d952420fba87f3c6dee4f240de0f1a0fbc790e3` |
 | `google/timesfm-3.0-pytorch` | `43046b85ec22d584a13f8098c2ed39c889e129c2` |
 | `Salesforce/moirai-2.0-R-small` | `30f43ff08c8494f4943ae1521e9d4e94a0fbb389` |
+
 
 ## Reproducing the results
 
@@ -153,13 +172,17 @@ plan1/.venv/Scripts/python.exe plan1/src/v2_count_eyes.py                       
 PYTHONPATH=plan1/src plan1/.venv/Scripts/python.exe plan1/src/v2_rmse_bias.py                   # (r)-(s) RMSE, bias, and zero-shot by k
 PYTHONPATH=plan1/src plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_intervals_nested.py --fit  # (u) nested cross-conformal calibration
 PYTHONPATH=plan1/src plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_intervals_nested.py --calibrate
-PYTHONPATH=plan1/src plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_finetune_uni.py            # (v) univariate Chronos-2 fine-tuning (rebuttal pre-run)
+PYTHONPATH=plan1/src plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_finetune_uni.py            # (v) univariate Chronos-2 fine-tuning (exploratory)
 PYTHONPATH=plan1/src plan1/.venv_gpu/Scripts/python.exe plan1/src/v2_finetune_uni_stats.py
+PYTHONPATH=plan1/src plan1/.venv/Scripts/python.exe plan1/src/v2_weighting.py                   # (w) equal weighting by eye or patient
+PYTHONPATH=plan1/src plan1/.venv/Scripts/python.exe plan1/src/v2_posthoc_reanalysis.py          # post hoc re-aggregations of saved forecasts (2026-11-27)
+PYTHONPATH=plan1/src plan1/.venv/Scripts/python.exe plan1/src/v2_posthoc_k6to10.py              # k=6-10 one-test-ahead comparison (2026-11-28)
 
 # figures
 plan1/.venv/Scripts/python.exe plan1/src/plot_v2.py
 plan1/.venv/Scripts/python.exe plan1/src/plot_journals.py   # journal-formatted versions (vector + 1200 dpi TIFF)
 plan1/.venv/Scripts/python.exe plan1/src/plot_journals.py tvst_v18   # TVST manuscript figures
+plan1/.venv/Scripts/python.exe plan1/src/plot_journals.py io_v18     # International Ophthalmology manuscript figures
 ```
 
 Fine-tuning used fixed seeds; GPU computation may still differ slightly between runs and hardware.

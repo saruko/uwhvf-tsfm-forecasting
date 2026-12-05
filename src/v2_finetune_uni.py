@@ -6,7 +6,7 @@ Chronos-2 を単変量（52 測定点を独立の 1 系列 (1, n) に展開）�
 
 出力（既存 preds/ と分離）：
   plan1/data/processed/v2/preds_posthoc/k{k}__chronos2-uni-ft.npy と __q.npy
-  plan1/results/v2/rebuttal_chronos2_uni_ft_runlog.csv
+  plan1/results/v2/chronos2_uni_ft_runlog.csv
 実行（作業ディレクトリは research_protocol_ML）：
   HF_HUB_OFFLINE=1 PYTHONPATH=plan1/src "$USERPROFILE/.venvs/research_ML_plan1-gpu/Scripts/python.exe" plan1/src/v2_finetune_uni.py
 """
@@ -27,7 +27,7 @@ import v2_tsfm as Z
 
 NAME = "chronos2-uni-ft"
 OUT = D.OUT / "preds_posthoc"
-RUNLOG = Path("plan1/results/v2/rebuttal_chronos2_uni_ft_runlog.csv")
+RUNLOG = Path("plan1/results/v2/chronos2_uni_ft_runlog.csv")
 
 
 def sanity_check_univariate_dataset(base, train_sample):
